@@ -5,47 +5,47 @@ cheval is a consistent, verified APT repository mirror written in Rust, with a t
 Download the `.deb` for your architecture from the releases page and install it:
 
 ```sh
-sudo apt install ./cheval\_0.7.0\_amd64.deb     # dpkg --print-architecture tells you which
+sudo apt install ./cheval_0.7.0_amd64.deb     # dpkg --print-architecture tells you which
 ```
 
 |Package|For|
 |-|-|
-|`cheval\_<version>\_amd64.deb`|64-bit x86 PCs and servers|
-|`cheval\_<version>\_arm64.deb`|64-bit ARM: Raspberry Pi 3/4/5 on a 64-bit OS, ARM servers|
-|`cheval\_<version>\_armhf.deb`|32-bit ARM: every Raspberry Pi on 32-bit Raspberry Pi OS (built for ARMv6 hard-float)|
+|`cheval_<version>_amd64.deb`|64-bit x86 PCs and servers|
+|`cheval_<version>_arm64.deb`|64-bit ARM: Raspberry Pi 3/4/5 on a 64-bit OS, ARM servers|
+|`cheval_<version>_armhf.deb`|32-bit ARM: every Raspberry Pi on 32-bit Raspberry Pi OS (built for ARMv6 hard-float)|
 
-The package holds a static binary, the man page (`man cheval`), systemd units (installed, not enabled), an example configuration and Apache and nginx site examples under `/usr/share/doc/cheval/examples/`. It creates an unprivileged `cheval` system user; give it ownership of your `base\_path`.
+The package holds a static binary, the man page (`man cheval`), systemd units (installed, not enabled), an example configuration and Apache and nginx site examples under `/usr/share/doc/cheval/examples/`. It creates an unprivileged `cheval` system user; give it ownership of your `base_path`.
 
 ## Configuration
 
-cheval reads one TOML file: `-c FILE`, else `$CHEVAL\_CONFIG`, else `./cheval.toml`, else `/etc/cheval/cheval.toml`. `cheval example` prints an annotated template; `cheval check` validates a file and shows where each repository will land.
+cheval reads one TOML file: `-c FILE`, else `$CHEVAL_CONFIG`, else `./cheval.toml`, else `/etc/cheval/cheval.toml`. `cheval example` prints an annotated template; `cheval check` validates a file and shows where each repository will land.
 
 ```toml
-\[global]
-base\_path = "/srv/cheval"
-architectures = \["amd64"]
+[global]
+base_path = "/srv/cheval"
+architectures = ["amd64"]
 
-\[\[repo]]
+[[repo]]
 name       = "ubuntu"
 url        = "http://archive.ubuntu.com/ubuntu"
-suites     = \["noble", "noble-updates", "noble-security"]
-components = \["main", "restricted", "universe", "multiverse"]
+suites     = ["noble", "noble-updates", "noble-security"]
+components = ["main", "restricted", "universe", "multiverse"]
 keyring    = "/usr/share/keyrings/ubuntu-archive-keyring.gpg"
 ```
 
 ### Layout on disk
 
-Everything lives under `base\_path`: `mirror/` (the tree you serve, laid out as `mirror/<host>/<path>` like apt-mirror), `staging/`, `state/` (lock, `last-run.json`, bundle manifest), `snapshots/` and `log/cheval.log`.
+Everything lives under `base_path`: `mirror/` (the tree you serve, laid out as `mirror/<host>/<path>` like apt-mirror), `staging/`, `state/` (lock, `last-run.json`, bundle manifest), `snapshots/` and `log/cheval.log`.
 
 ### Main settings
 
 |Section|Settings|
 |-|-|
-|`\[global]`|`threads`, `per\_host`, `repo\_parallel`, `retries`, `rate\_limit`, `proxy`, `ca\_bundle`, `user\_agent`, `verify` (require, auto, off), `clean` (delete, report, off), `clean\_max\_percent`, `recheck` (size, hash)|
-|`\[\[repo]]`|`name`, `url`, `suites` (a suite ending in `/` is a flat repository), `components`, `architectures`, `keyring`, `source`, `installer`, `pdiffs`, `languages`, `include\_packages`, `exclude\_packages`, `exclude\_paths`, `ignore\_missing`, `mirror\_dir`|
-|`\[repo.auth]`|`username`, `password\_env` or `password\_file`, `bearer`, `headers`, `client\_cert`|
-|`\[daemon]`|`schedule` ("03:17", "03:17,15:17" or "6h"), `run\_on\_start`|
-|`\[status]`, `\[\[status.sink]]`, `\[status.http]`|progress cadence, heartbeats, UDP or TCP sinks (JSON or syslog, optional HMAC), the read-only HTTP API|
+|`[global]`|`threads`, `per_host`, `repo_parallel`, `retries`, `rate_limit`, `proxy`, `ca_bundle`, `user_agent`, `verify` (require, auto, off), `clean` (delete, report, off), `clean_max_percent`, `recheck` (size, hash)|
+|`[[repo]]`|`name`, `url`, `suites` (a suite ending in `/` is a flat repository), `components`, `architectures`, `keyring`, `source`, `installer`, `pdiffs`, `languages`, `include_packages`, `exclude_packages`, `exclude_paths`, `ignore_missing`, `mirror_dir`|
+|`[repo.auth]`|`username`, `password_env` or `password_file`, `bearer`, `headers`, `client_cert`|
+|`[daemon]`|`schedule` ("03:17", "03:17,15:17" or "6h"), `run_on_start`|
+|`[status]`, `[[status.sink]]`, `[status.http]`|progress cadence, heartbeats, UDP or TCP sinks (JSON or syslog, optional HMAC), the read-only HTTP API|
 
 Credentials are only ever sent to the repository's own host, never to a redirect target.
 
@@ -96,11 +96,11 @@ Any static web server works. `examples/apache-cheval.conf` is an Apache 2.4 site
 ## Pitfalls
 
 * **No `dists/` during a first run.** `pool/` fills first; a suite's `dists/` appears only once every package it references is downloaded and verified. This is the consistency model, not a bug.
-* **A failed suite keeps its old state.** If any package can't be fetched, that suite isn't published and the run exits with 1. Use `ignore\_missing` for files that are listed upstream but really gone.
-* **Filters don't hide packages.** `include\_packages` and `exclude\_packages` reduce downloads, but the signed indices still list filtered packages; clients get a 404 if they try to install one.
+* **A failed suite keeps its old state.** If any package can't be fetched, that suite isn't published and the run exits with 1. Use `ignore_missing` for files that are listed upstream but really gone.
+* **Filters don't hide packages.** `include_packages` and `exclude_packages` reduce downloads, but the signed indices still list filtered packages; clients get a 404 if they try to install one.
 * **Signatures need a keyring.** Without `keyring`, Release signatures are not checked (`verify = "auto"` warns). Key expiry and revocation are not evaluated; keep keyrings current.
 * **Size checks miss same-size corruption.** The default `recheck = "size"` trusts files whose size matches; run `sync --recheck hash` or `verify --full` now and then.
-* **Repositories sharing a directory** (two `\[\[repo]]` entries on one upstream) sync one after another and must be bundled together with `--only`.
+* **Repositories sharing a directory** (two `[[repo]]` entries on one upstream) sync one after another and must be bundled together with `--only`.
 * **Bundle versions.** Bundles with hard links or compression need cheval 0.6.2 or later on the receiving side; ingest orders bundles by sequence only when the sender runs 0.7.0 or later.
 * **Ingest without `-c`.** With `--to` and no `-c`, ingest reads no configuration and does not verify.
 * **Mid-update clients.** While a bundle or sync is applied, a client running `apt update` at that exact moment can see a hash mismatch and must retry.
@@ -127,3 +127,4 @@ Other ideas on the list: checking key expiry, refetching Release when an index c
 * Which ports the diode passes for the status stream, and whether HMAC signing is required on the receiving side.
 * How the diode writes into the drop folder: temporary names, whether it keeps modification times, and whether files may be moved out of it.
 * The results of the first real run and of v0.7.0 verification.
+
